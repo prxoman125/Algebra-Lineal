@@ -2,36 +2,56 @@ import matplotlib.pyplot as plt
 import pandas as pd
 import streamlit as st
 
-# Configuración de la página en modo ancho
 st.set_page_config(page_title="Gráfica X vs Y", layout="wide")
 
-st.title("Gráfica Interactiva de X a Y")
-st.write("Ingresa o edita los valores a la izquierda para actualizar la gráfica de puntos a la derecha. Ambos ejes inician en 0.")
+st.title("Gráfica Interactiva de X a Y con Botones")
+st.write("Usa los botones de X y Y a la izquierda para agregar puntos. La gráfica inicia en 0 con fondo negro y cuadrícula blanca.")
+
+# Inicializar estado en (0, 0)
+if "x_actual" not in st.session_state:
+  st.session_state.x_actual = 0.0
+if "y_actual" not in st.session_state:
+  st.session_state.y_actual = 0.0
+if "puntos" not in st.session_state:
+  st.session_state.puntos = [{"X": 0.0, "Y": 0.0}]
 
 col_izq, col_der = st.columns([1, 2], gap="large")
 
-# Datos iniciales empezando en 0 como base
-datos_iniciales = pd.DataFrame({
-    "X": [0.0, 1.0, 2.0, 3.0],
-    "Y": [0.0, 2.0, 4.0, 6.0],
-})
-
-# --- COLUMNA IZQUIERDA: Tabla de datos ---
+# --- COLUMNA IZQUIERDA: Botones para X y para Y ---
 with col_izq:
-  st.subheader("Ingresa tus datos")
-  df_editado = st.data_editor(
-      datos_iniciales,
-      num_rows="dynamic",
-      use_container_width=True,
-      column_config={
-          "X": st.column_config.NumberColumn("Variable X", min_value=0.0, default=0.0, format="%.2f"),
-          "Y": st.column_config.NumberColumn("Variable Y", min_value=0.0, default=0.0, format="%.2f"),
-      },
-  )
+  st.subheader("Controles de X y Y")
 
-df_limpio = df_editado.dropna(subset=["X", "Y"]).sort_values(by="X")
+  paso_x = st.number_input("Incremento de X", min_value=0.0, value=1.0, step=0.5)
+  paso_y = st.number_input("Incremento de Y", min_value=0.0, value=1.0, step=0.5)
 
-# --- COLUMNA DERECHA: Gráfica de puntos con fondo negro y cuadrícula blanca ---
+  b_x, b_y = st.columns(2)
+  with b_x:
+    if st.button("Botón X (+)", use_container_width=True):
+      st.session_state.x_actual = max(0.0, st.session_state.x_actual + paso_x)
+      st.session_state.puntos.append({
+          "X": st.session_state.x_actual,
+          "Y": st.session_state.y_actual,
+      })
+
+  with b_y:
+    if st.button("Botón Y (+)", use_container_width=True):
+      st.session_state.y_actual = max(0.0, st.session_state.y_actual + paso_y)
+      st.session_state.puntos.append({
+          "X": st.session_state.x_actual,
+          "Y": st.session_state.y_actual,
+      })
+
+  st.caption(f"Valor actual -> X: {st.session_state.x_actual:.2f} | Y: {st.session_state.y_actual:.2f}")
+
+  if st.button("Reiniciar en (0, 0)", use_container_width=True):
+    st.session_state.x_actual = 0.0
+    st.session_state.y_actual = 0.0
+    st.session_state.puntos = [{"X": 0.0, "Y": 0.0}]
+    st.rerun()
+
+df_puntos = pd.DataFrame(st.session_state.puntos)
+
+# --- COLUMNA DERECHA: Gráfica de puntos ---
 with col_der:
   st.subheader("Gráfica")
 
@@ -39,7 +59,6 @@ with col_der:
   fig.patch.set_facecolor("#000000")
   ax.set_facecolor("#000000")
 
-  # Bordes limpios en blanco
   ax.spines["top"].set_visible(False)
   ax.spines["right"].set_visible(False)
   ax.spines["left"].set_color("#FFFFFF")
@@ -47,27 +66,21 @@ with col_der:
   ax.spines["left"].set_linewidth(1.2)
   ax.spines["bottom"].set_linewidth(1.2)
 
-  if not df_limpio.empty:
-    # Gráfica solo de puntos (scatter)
-    ax.scatter(
-        df_limpio["X"],
-        df_limpio["Y"],
-        s=75,
-        color="#00E5FF",
-        edgecolors="#FFFFFF",
-        linewidths=1.1,
-        zorder=3,
-    )
+  ax.scatter(
+      df_puntos["X"],
+      df_puntos["Y"],
+      s=75,
+      color="#00E5FF",
+      edgecolors="#FFFFFF",
+      linewidths=1.1,
+      zorder=3,
+  )
 
-    max_x = max(float(df_limpio["X"].max()), 1.0)
-    max_y = max(float(df_limpio["Y"].max()), 1.0)
-    ax.set_xlim(left=0, right=max_x * 1.12)
-    ax.set_ylim(bottom=0, top=max_y * 1.12)
-  else:
-    ax.set_xlim(0, 10)
-    ax.set_ylim(0, 10)
+  max_x = max(float(df_puntos["X"].max()), 1.0)
+  max_y = max(float(df_puntos["Y"].max()), 1.0)
+  ax.set_xlim(left=0, right=max_x * 1.12)
+  ax.set_ylim(bottom=0, top=max_y * 1.12)
 
-  # Cuadrícula blanca y textos en blanco
   ax.grid(True, which="both", color="#FFFFFF", linestyle="--", linewidth=0.7, alpha=0.45, zorder=1)
   ax.set_xlabel("Variable X", color="#FFFFFF", fontsize=10.5, fontweight="bold", labelpad=8)
   ax.set_ylabel("Variable Y", color="#FFFFFF", fontsize=10.5, fontweight="bold", labelpad=8)
