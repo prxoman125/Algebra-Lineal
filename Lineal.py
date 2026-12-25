@@ -1,11 +1,28 @@
 import random
 import streamlit as st
 
+st.set_page_config(page_title="Práctica de Álgebra Lineal")
+st.set_option("client.toolbarMode", "viewer")
+
+# Oculta la barra superior de Streamlit
+st.markdown(
+    """
+    <style>
+        header[data-testid="stHeader"] {
+            display: none;
+        }
+        .block-container {
+            padding-top: 2rem;
+        }
+    </style>
+    """,
+    unsafe_allow_html=True,
+)
+
 st.title("Práctica de Álgebra Lineal")
 st.write("Resuelve la operación e ingresa los valores resultantes de **X** y **Y**.")
 
 
-# Función para crear un nuevo ejercicio aleatorio
 def nuevo_ejercicio():
   tipo = random.choice(["suma", "escalar"])
   st.session_state.tipo = tipo
@@ -15,11 +32,9 @@ def nuevo_ejercicio():
   st.session_state.resultado_mostrado = False
 
 
-# Generar el primer ejercicio al abrir la app
 if "tipo" not in st.session_state:
   nuevo_ejercicio()
 
-# Mostrar el ejercicio actual
 st.subheader("Resuelve:")
 
 if st.session_state.tipo == "suma":
@@ -45,14 +60,12 @@ else:
 
 st.divider()
 
-# Inputs para la respuesta del usuario
 col1, col2 = st.columns(2)
 with col1:
   resp_x = st.number_input("Tu valor para X", value=0, step=1)
 with col2:
   resp_y = st.number_input("Tu valor para Y", value=0, step=1)
 
-# Botones de acción
 col_btn1, col_btn2 = st.columns(2)
 
 with col_btn1:
