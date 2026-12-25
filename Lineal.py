@@ -4,49 +4,35 @@ import streamlit as st
 
 st.set_page_config(page_title="Gráfica X vs Y", layout="wide")
 
-st.title("Gráfica Interactiva de X a Y con Botones")
-st.write("Usa los botones de X y Y a la izquierda para agregar puntos. La gráfica inicia en 0 con fondo negro y cuadrícula blanca.")
+st.title("Gráfica de Puntos X y Y")
+st.write("Escribe los valores de X y Y a la izquierda para colocarlos automáticamente en la gráfica a la derecha.")
 
-# Inicializar estado en (0, 0)
-if "x_actual" not in st.session_state:
-  st.session_state.x_actual = 0.0
-if "y_actual" not in st.session_state:
-  st.session_state.y_actual = 0.0
+# Inicializar estado con el punto base (0, 0)
 if "puntos" not in st.session_state:
   st.session_state.puntos = [{"X": 0.0, "Y": 0.0}]
+if "ultimo_par" not in st.session_state:
+  st.session_state.ultimo_par = (0.0, 0.0)
 
 col_izq, col_der = st.columns([1, 2], gap="large")
 
-# --- COLUMNA IZQUIERDA: Botones para X y para Y ---
+# --- COLUMNA IZQUIERDA: Valores de X, Y y botón Reiniciar ---
 with col_izq:
-  st.subheader("Controles de X y Y")
+  st.subheader("Valores")
 
-  paso_x = st.number_input("Incremento de X", min_value=0.0, value=1.0, step=0.5)
-  paso_y = st.number_input("Incremento de Y", min_value=0.0, value=1.0, step=0.5)
+  val_x = st.number_input("Valor de X", min_value=0.0, value=0.0, step=1.0, key="input_x")
+  val_y = st.number_input("Valor de Y", min_value=0.0, value=0.0, step=1.0, key="input_y")
 
-  b_x, b_y = st.columns(2)
-  with b_x:
-    if st.button("Botón X (+)", use_container_width=True):
-      st.session_state.x_actual = max(0.0, st.session_state.x_actual + paso_x)
-      st.session_state.puntos.append({
-          "X": st.session_state.x_actual,
-          "Y": st.session_state.y_actual,
-      })
+  par_actual = (float(val_x), float(val_y))
 
-  with b_y:
-    if st.button("Botón Y (+)", use_container_width=True):
-      st.session_state.y_actual = max(0.0, st.session_state.y_actual + paso_y)
-      st.session_state.puntos.append({
-          "X": st.session_state.x_actual,
-          "Y": st.session_state.y_actual,
-      })
+  # Colocar automáticamente si cambia el par (X, Y) y no es (0, 0) duplicado
+  if par_actual != st.session_state.ultimo_par:
+    st.session_state.ultimo_par = par_actual
+    if par_actual != (0.0, 0.0):
+      st.session_state.puntos.append({"X": par_actual[0], "Y": par_actual[1]})
 
-  st.caption(f"Valor actual -> X: {st.session_state.x_actual:.2f} | Y: {st.session_state.y_actual:.2f}")
-
-  if st.button("Reiniciar en (0, 0)", use_container_width=True):
-    st.session_state.x_actual = 0.0
-    st.session_state.y_actual = 0.0
+  if st.button("Reiniciar", use_container_width=True):
     st.session_state.puntos = [{"X": 0.0, "Y": 0.0}]
+    st.session_state.ultimo_par = (0.0, 0.0)
     st.rerun()
 
 df_puntos = pd.DataFrame(st.session_state.puntos)
@@ -69,10 +55,10 @@ with col_der:
   ax.scatter(
       df_puntos["X"],
       df_puntos["Y"],
-      s=75,
+      s=80,
       color="#00E5FF",
       edgecolors="#FFFFFF",
-      linewidths=1.1,
+      linewidths=1.2,
       zorder=3,
   )
 
