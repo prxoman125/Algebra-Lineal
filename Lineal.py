@@ -1,77 +1,187 @@
 import matplotlib.pyplot as plt
+import numpy as np
 import pandas as pd
 import streamlit as st
 
-st.set_page_config(page_title="Gráfica X vs Y", layout="wide")
+st.set_page_config(page_title="Vectores en 2D - Álgebra Lineal", layout="wide")
 
-st.title("Gráfica de Puntos X y Y")
-st.write("Escribe los valores de X y Y a la izquierda para colocarlos automáticamente en la gráfica a la derecha.")
+st.title("Visualizador de Vectores en el Plano Cartesiano (2D)")
+st.caption("Agrega vectores desde la barra lateral para analizar su dirección, norma y ángulo respecto al eje +X.")
 
-# Inicializar estado con el punto base (0, 0)
-if "puntos" not in st.session_state:
-  st.session_state.puntos = [{"X": 0.0, "Y": 0.0}]
-if "ultimo_par" not in st.session_state:
-  st.session_state.ultimo_par = (0.0, 0.0)
+# Inicializar lista de vectores en session_state
+if "vectores" not in st.session_state:
+  st.session_state.vectores = [{"x": 3.0, "y": 2.0}]
 
-col_izq, col_der = st.columns([1, 2], gap="large")
+# Paleta de colores de alto contraste para múltiples vectores
+PALETA = [
+    "#00B4D8",
+    "#FF6B6B",
+    "#51CF66",
+    "#FCC419",
+    "#CC5DE8",
+    "#FF922B",
+    "#20C997",
+    "#748FFC",
+]
 
-# --- COLUMNA IZQUIERDA: Valores de X, Y y botón Reiniciar ---
-with col_izq:
-  st.subheader("Valores")
-
-  val_x = st.number_input("Valor de X", min_value=0.0, value=0.0, step=1.0, key="input_x")
-  val_y = st.number_input("Valor de Y", min_value=0.0, value=0.0, step=1.0, key="input_y")
-
-  par_actual = (float(val_x), float(val_y))
-
-  # Colocar automáticamente si cambia el par (X, Y) y no es (0, 0) duplicado
-  if par_actual != st.session_state.ultimo_par:
-    st.session_state.ultimo_par = par_actual
-    if par_actual != (0.0, 0.0):
-      st.session_state.puntos.append({"X": par_actual[0], "Y": par_actual[1]})
-
-  if st.button("Reiniciar", use_container_width=True):
-    st.session_state.puntos = [{"X": 0.0, "Y": 0.0}]
-    st.session_state.ultimo_par = (0.0, 0.0)
-    st.rerun()
-
-df_puntos = pd.DataFrame(st.session_state.puntos)
-
-# --- COLUMNA DERECHA: Gráfica de puntos ---
-with col_der:
-  st.subheader("Gráfica")
-
-  fig, ax = plt.subplots(figsize=(8.5, 5), dpi=150)
-  fig.patch.set_facecolor("#000000")
-  ax.set_facecolor("#000000")
-
-  ax.spines["top"].set_visible(False)
-  ax.spines["right"].set_visible(False)
-  ax.spines["left"].set_color("#FFFFFF")
-  ax.spines["bottom"].set_color("#FFFFFF")
-  ax.spines["left"].set_linewidth(1.2)
-  ax.spines["bottom"].set_linewidth(1.2)
-
-  ax.scatter(
-      df_puntos["X"],
-      df_puntos["Y"],
-      s=80,
-      color="#00E5FF",
-      edgecolors="#FFFFFF",
-      linewidths=1.2,
-      zorder=3,
+# --- 1. BARRA LATERAL (SIDEBAR) ---
+with st.sidebar:
+  st.header("Configuración del vector")
+  x_val = st.number_input(
+      "Coordenada X",
+      value=3.0,
+      step=0.5,
+      format="%.2f",
+  )
+  y_val = st.number_input(
+      "Coordenada Y",
+      value=2.0,
+      step=0.5,
+      format="%.2f",
   )
 
-  max_x = max(float(df_puntos["X"].max()), 1.0)
-  max_y = max(float(df_puntos["Y"].max()), 1.0)
-  ax.set_xlim(left=0, right=max_x * 1.12)
-  ax.set_ylim(bottom=0, top=max_y * 1.12)
+  col_add, col_clear = st.columns(2)
+  with col_add:
+    if st.button("Agregar vector", use_container_width=True, type="primary"):
+      st.session_state.vectores.append({"x": float(x_val), "y": float(y_val)})
 
-  ax.grid(True, which="both", color="#FFFFFF", linestyle="--", linewidth=0.7, alpha=0.45, zorder=1)
-  ax.set_xlabel("Variable X", color="#FFFFFF", fontsize=10.5, fontweight="bold", labelpad=8)
-  ax.set_ylabel("Variable Y", color="#FFFFFF", fontsize=10.5, fontweight="bold", labelpad=8)
-  ax.set_title("Relación entre X y Y", color="#FFFFFF", fontsize=12.5, fontweight="bold", loc="left", pad=12)
-  ax.tick_params(axis="both", colors="#FFFFFF", labelsize=9.5)
+  with col_clear:
+    if st.button("Limpiar plano", use_container_width=True):
+      st.session_state.vectores = []
+      st.rerun()
 
-  fig.tight_layout()
-  st.pyplot(fig, use_container_width=True)
+  st.divider()
+  st.markdown(f"**Vectores activos:** {len(st.session_state.vectores)}")
+
+
+# --- CÁLCULOS DE ÁLGEBRA LINEAL ---
+def construir_tabla_vectores(lista_vectores: list[dict]) -> pd.DataFrame:
+  filas = []
+  for idx, v in enumerate(lista_vectores, start=1):
+    x = float(v["x"])
+    y = float(v["y"])
+    magnitud = float(np.hypot(x, y))  # sqrt(x^2 + y^2)
+    # Ángulo en grados respecto al eje X positivo en [0, 360)
+    angulo_deg = float(np.degrees(np.arctan2(y, x)) % 360.0) if magnitud > 0 else 0.0
+    filas.append({
+        "Vector": f"v{idx}",
+        "X": x,
+        "Y": y,
+        "Magnitud (||v||)": round(magnitud, 4),
+        "Ángulo eje +X (°)": round(angulo_deg, 2),
+    })
+  return pd.DataFrame(filas)
+
+
+df_vectores = construir_tabla_vectores(st.session_state.vectores)
+
+# --- 2. VISUALIZACIÓN GRÁFICA ---
+st.subheader("Plano Cartesiano 2D")
+
+fig, ax = plt.subplots(figsize=(8, 6), dpi=150)
+
+# Ejes principales cruzando por el origen (0, 0)
+ax.axhline(0, color="#222222", linewidth=1.5, zorder=2)
+ax.axvline(0, color="#222222", linewidth=1.5, zorder=2)
+
+# Cuadrícula limpia
+ax.grid(True, which="major", linestyle="--", linewidth=0.7, alpha=0.45, zorder=1)
+ax.minorticks_on()
+ax.grid(True, which="minor", linestyle=":", linewidth=0.4, alpha=0.25, zorder=1)
+
+# Escala igual en ambos ejes para evitar deformación angular
+ax.set_aspect("equal", adjustable="box")
+
+if st.session_state.vectores:
+  xs = [v["x"] for v in st.session_state.vectores] + [0.0]
+  ys = [v["y"] for v in st.session_state.vectores] + [0.0]
+
+  max_abs_x = max(abs(min(xs)), abs(max(xs)), 1.0)
+  max_abs_y = max(abs(min(ys)), abs(max(ys)), 1.0)
+  lim = max(max_abs_x, max_abs_y) * 1.25
+
+  ax.set_xlim(-lim, lim)
+  ax.set_ylim(-lim, lim)
+
+  for idx, v in enumerate(st.session_state.vectores):
+    x = float(v["x"])
+    y = float(v["y"])
+    color = PALETA[idx % len(PALETA)]
+
+    # Flecha desde (0, 0) hasta (x, y)
+    ax.annotate(
+        "",
+        xy=(x, y),
+        xytext=(0.0, 0.0),
+        arrowprops=dict(
+            arrowstyle="-|>",
+            color=color,
+            lw=2.2,
+            mutation_scale=15,
+            shrinkA=0,
+            shrinkB=0,
+        ),
+        zorder=3,
+    )
+
+    # Punto en la coordenada (x, y)
+    ax.scatter(
+        [x],
+        [y],
+        s=55,
+        color=color,
+        edgecolors="black",
+        linewidths=0.9,
+        zorder=4,
+    )
+
+    # Etiqueta con coordenadas (x, y) y nombre del vector
+    offset = lim * 0.025
+    ax.text(
+        x + offset,
+        y + offset,
+        f"v{idx + 1} ({x:g}, {y:g})",
+        fontsize=9,
+        fontweight="bold",
+        color=color,
+        bbox=dict(
+            boxstyle="round,pad=0.2",
+            facecolor="white",
+            edgecolor="none",
+            alpha=0.75,
+        ),
+        zorder=5,
+    )
+else:
+  ax.set_xlim(-5, 5)
+  ax.set_ylim(-5, 5)
+  ax.text(
+      0,
+      0.4,
+      "Plano vacío — agrega un vector en la barra lateral",
+      ha="center",
+      va="center",
+      fontsize=10,
+      color="#555555",
+  )
+
+# Marcar el origen (0, 0)
+ax.scatter([0.0], [0.0], s=30, color="#222222", zorder=4)
+ax.set_xlabel("Eje X", fontsize=10.5, fontweight="bold")
+ax.set_ylabel("Eje Y", fontsize=10.5, fontweight="bold")
+ax.set_title("Vectores en el plano XY", fontsize=12, fontweight="bold", loc="left", pad=10)
+
+fig.tight_layout()
+st.pyplot(fig, use_container_width=False)
+
+# --- 3. CÁLCULOS DE ÁLGEBRA LINEAL ---
+st.subheader("Propiedades de los Vectores")
+
+if not df_vectores.empty:
+  st.dataframe(
+      df_vectores,
+      use_container_width=True,
+      hide_index=True,
+  )
+else:
+  st.info("No hay vectores en el plano actualmente.")
